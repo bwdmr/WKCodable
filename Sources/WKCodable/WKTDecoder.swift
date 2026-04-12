@@ -1,183 +1,184 @@
 import Foundation
 
-public class WKTDecoder {
+public struct WKTDecoder: Sendable {
     public init() {}
-    private var srid: UInt = 0
-    private var scanner: Scanner!
 }
 
-public extension WKTDecoder {
-    enum Error: Swift.Error {
+extension WKTDecoder {
+
+    public enum Error: Swift.Error {
         case dataCorrupted
         case unexpectedType
     }
-}
 
-public extension WKTDecoder {
-    
     // MARK: - Public
 
-    func decode<T>(from value: String) throws -> T {
-        scanner = Scanner(string: value)
-        scanner.charactersToBeSkipped = CharacterSet.whitespaces
-        scanner.caseSensitive = false
-        srid = try scanSRID()
-        guard let value = try scanGeometry() as? T else {
-                throw Error.unexpectedType
+    public func decode<T>(from value: String) throws -> T {
+        var state = DecoderState(scanner: Scanner(string: value))
+        state.scanner.charactersToBeSkipped = .whitespaces
+        state.scanner.caseSensitive = false
+        state.srid = try state.scanSRID()
+        guard let result = try state.scanGeometry() as? T else {
+            throw Error.unexpectedType
         }
-        return value
+        return result
     }
-    
-    // MARK: - Private
-    
-    func scanSRID() throws -> UInt {
-        if !scanner.scanString("SRID=", into: nil) {
-            throw Error.dataCorrupted
+}
+
+private struct DecoderState {
+    var scanner: Scanner
+    var srid: UInt = 0
+
+    // MARK: - SRID
+
+    mutating func scanSRID() throws -> UInt {
+        guard scanner.scanString("SRID=") != nil else {
+            throw WKTDecoder.Error.dataCorrupted
         }
-        
-        var srid: Int32 = 0
-        if !scanner.scanInt32(&srid) {
-            throw Error.dataCorrupted
+
+        guard let srid = scanner.scanInt32() else {
+            throw WKTDecoder.Error.dataCorrupted
         }
-        
-        if !scanner.scanString(";", into: nil) {
-            throw Error.dataCorrupted
+
+        guard scanner.scanString(";") != nil else {
+            throw WKTDecoder.Error.dataCorrupted
         }
 
         return UInt(srid)
     }
-    
-    func scanGeometry() throws -> Geometry? {
+
+    // MARK: - Geometry Dispatch
+
+    mutating func scanGeometry() throws -> (any Geometry)? {
         guard let type = scanType() else {
-            throw Error.dataCorrupted
+            throw WKTDecoder.Error.dataCorrupted
         }
-        
-        let empty = self.scanEmpty()
-        
+
+        let empty = scanEmpty()
+
         switch type {
         case .point:
             guard let point = scanPoint() else {
-                throw Error.dataCorrupted
+                throw WKTDecoder.Error.dataCorrupted
             }
-            return point
+            return Point(vector: point.vector, srid: srid)
+
         case .lineString:
-            if empty{
-                return LineString()
-            } else {
-                var points: [Point] = []
-                while let point = scanPoint() {
-                    points.append(point)
-                }
-                return LineString(points: points)
+            if empty {
+                return LineString(srid: srid)
             }
+            var points: [Point] = []
+            while let point = scanPoint() {
+                points.append(point)
+            }
+            return LineString(points: points, srid: srid)
+
         case .polygon:
             if empty {
-                return Polygon(exteriorRing: LineString(points:[]))
-            } else {
-                var lineStrings: [LineString] = []
-                while let lineString = scanLineString() {
-                    lineStrings.append(lineString)
-                }
-                return Polygon(exteriorRing: lineStrings.first!)
+                return Polygon(exteriorRing: LineString(points: []), srid: srid)
             }
+            var lineStrings: [LineString] = []
+            while let lineString = scanLineString() {
+                lineStrings.append(lineString)
+            }
+            guard let exteriorRing = lineStrings.first else {
+                throw WKTDecoder.Error.dataCorrupted
+            }
+            let interiorRings = Array(lineStrings.dropFirst())
+            return Polygon(exteriorRing: exteriorRing, interiorRings: interiorRings, srid: srid)
+
         case .multiPoint:
             if empty {
-                return MultiPoint(points: [])
-            } else {
-                var points: [Point] = []
-                while scanner.scanString("(", into: nil), let point = scanPoint() {
-                    points.append(point)
-                    if !scanner.scanString(",", into: nil) {
-                        break
-                    }
-                }
-                return MultiPoint(points: points)
+                return MultiPoint(srid: srid)
             }
+            var points: [Point] = []
+            while scanner.scanString("(") != nil, let point = scanPoint() {
+                points.append(point)
+                if scanner.scanString(",") == nil {
+                    break
+                }
+            }
+            return MultiPoint(points: points, srid: srid)
+
         case .multiLineString:
             if empty {
-                return MultiLineString(lineStrings: [])
-            } else {
-                var lineStrings: [LineString] = []
-                while let lineString = scanLineString() {
-                    lineStrings.append(lineString)
-                }
-                return MultiLineString(lineStrings: lineStrings)
+                return MultiLineString(srid: srid)
             }
+            var lineStrings: [LineString] = []
+            while let lineString = scanLineString() {
+                lineStrings.append(lineString)
+            }
+            return MultiLineString(lineStrings: lineStrings, srid: srid)
+
         case .multiPolygon:
             if empty {
-                return MultiPolygon(polygons: [])
-            } else {
-                var polygons: [Polygon] = []
-                while let polygon = scanPolygon() {
-                    polygons.append(polygon)
-                }
-                return MultiPolygon(polygons: polygons)
+                return MultiPolygon(srid: srid)
             }
+            var polygons: [Polygon] = []
+            while let polygon = scanPolygon() {
+                polygons.append(polygon)
+            }
+            return MultiPolygon(polygons: polygons, srid: srid)
+
         case .geometryCollection:
             if empty {
-                return GeometryCollection(geometries: [])
-            } else {
-                var geometries: [Geometry] = []
-                while let geometry = try scanGeometry() {
-                    geometries.append(geometry)
-                    if scanner.isAtEnd || scanner.scanString(")", into: nil) {
-                        break
-                    }
-                }
-                return GeometryCollection(geometries: geometries)
+                return GeometryCollection(srid: srid)
             }
+            var geometries: [any Geometry] = []
+            while let geometry = try scanGeometry() {
+                geometries.append(geometry)
+                if scanner.isAtEnd || scanner.scanString(")") != nil {
+                    break
+                }
+            }
+            return GeometryCollection(geometries: geometries, srid: srid)
         }
     }
-    
-    private func scanType() -> WKTTypeCode? {
-        #if !os(macOS)
-        var rawType: String? = ""
-        #else
-        var rawType: NSString? = ""
-        #endif
+
+    // MARK: - Scanning Helpers
+
+    private mutating func scanType() -> WKTTypeCode? {
         let boundarySet = CharacterSet.whitespaces.union(CharacterSet(charactersIn: "("))
-        scanner.scanUpToCharacters(from: boundarySet, into: &rawType)
-        
-        guard let type = WKTTypeCode(rawValue: String(rawType!)) else {
+
+        guard let rawType = scanner.scanUpToCharacters(from: boundarySet) else {
             return nil
         }
-        
-        return type
+
+        return WKTTypeCode(rawValue: rawType)
     }
-    
-    func scanEmpty() -> Bool {
-        let scanLocation = scanner.scanLocation
-        if scanner.scanString("EMPTY", into: nil) {
+
+    private mutating func scanEmpty() -> Bool {
+        let savedIndex = scanner.currentIndex
+        if scanner.scanString("EMPTY") != nil {
             return true
         }
-        scanner.scanLocation = scanLocation
-        if !scanner.scanString("(", into: nil) {
-            scanner.scanLocation = scanLocation
+        scanner.currentIndex = savedIndex
+        if scanner.scanString("(") == nil {
+            scanner.currentIndex = savedIndex
         }
         return false
     }
-    
-    func scanPoint() -> Point? {
+
+    private mutating func scanPoint() -> Point? {
         var vector: [Double] = []
-        var number: Double = 0.0
-        
-        while !scanner.scanString(")", into: nil)
-            && !scanner.scanString(",", into: nil)
-            && scanner.scanDouble(&number) {
+
+        while scanner.scanString(")") == nil
+                && scanner.scanString(",") == nil,
+              let number = scanner.scanDouble() {
             vector.append(number)
         }
-        
+
         if vector.count < 2 {
             return nil
         }
-        
+
         return Point(vector: vector)
     }
-    
-    func scanLineString() -> LineString? {
+
+    private mutating func scanLineString() -> LineString? {
         var points: [Point] = []
-        
-        scanner.scanString("(", into: nil)
+
+        _ = scanner.scanString("(")
         while let point = scanPoint() {
             points.append(point)
         }
@@ -185,24 +186,26 @@ public extension WKTDecoder {
         if points.isEmpty {
             return nil
         }
-        
+
         return LineString(points: points)
     }
-    
-    func scanPolygon() -> Polygon? {
+
+    private mutating func scanPolygon() -> Polygon? {
         var lineStrings: [LineString] = []
-        
-        scanner.scanString("(", into: nil)
+
+        _ = scanner.scanString("(")
         while let lineString = scanLineString() {
             lineStrings.append(lineString)
         }
-        
+
         if lineStrings.isEmpty {
             return nil
         }
-        
-        let interiorRings = Array(lineStrings[1...])
-        return Polygon(exteriorRing: lineStrings.first!, interiorRings: interiorRings)
+
+        guard let exteriorRing = lineStrings.first else {
+            return nil
+        }
+        let interiorRings = Array(lineStrings.dropFirst())
+        return Polygon(exteriorRing: exteriorRing, interiorRings: interiorRings)
     }
-    
 }
