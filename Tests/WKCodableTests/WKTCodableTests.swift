@@ -1,161 +1,155 @@
-import XCTest
+import Testing
 @testable import WKCodable
 
-class WKTCodableTests: XCTestCase {
+@Suite("WKT Coding")
+struct WKTCodableTests {
     
-    var encoder: WKTEncoder!
-    var decoder: WKTDecoder!
+    let encoder = WKTEncoder()
+    let decoder = WKTDecoder()
     
-    override func setUp() {
-        encoder = WKTEncoder()
-        decoder = WKTDecoder()
-    }
-    
-    func testPoint2D() throws {
-        let value = Point(vector: [1,2])
+    @Test func point2D() throws {
+        let value = Point(vector: [1, 2])
         let string = encoder.encode(value)
-        let value2: Point = try decoder.decode(from: string)
-        XCTAssertEqual(value, value2)
+        let decoded: Point = try decoder.decode(from: string)
+        #expect(value == decoded)
     }
     
-    func testPoint3D() throws {
-        let value = Point(vector: [1,2,3])
-        let data = encoder.encode(value)
-        let value2: Point = try decoder.decode(from: data)
-        XCTAssertEqual(value, value2)
+    @Test func point3D() throws {
+        let value = Point(vector: [1, 2, 3])
+        let string = encoder.encode(value)
+        let decoded: Point = try decoder.decode(from: string)
+        #expect(value == decoded)
     }
     
-    func testPoint4D() throws {
-        let value = Point(vector: [1,2,3,4])
-        let data = encoder.encode(value)
-        let value2: Point = try decoder.decode(from: data)
-        XCTAssertEqual(value, value2)
+    @Test func point4D() throws {
+        let value = Point(vector: [1, 2, 3, 4])
+        let string = encoder.encode(value)
+        let decoded: Point = try decoder.decode(from: string)
+        #expect(value == decoded)
     }
     
-    func testLineStringEmpty() throws {
+    @Test func lineStringEmpty() throws {
         let value = LineString(points: [])
-        let data = encoder.encode(value)
-        let value2: LineString = try decoder.decode(from: data)
-        XCTAssertEqual(value, value2)
+        let string = encoder.encode(value)
+        let decoded: LineString = try decoder.decode(from: string)
+        #expect(value == decoded)
     }
     
-    func testLineString2D() throws {
-        let value = LineString(points: [ Point(vector: [1,2]), Point(vector: [2,3]) ])
-        let data = encoder.encode(value)
-        let value2: LineString = try decoder.decode(from: data)
-        XCTAssertEqual(value, value2)
+    @Test func lineString2D() throws {
+        let value = LineString(points: [Point(vector: [1, 2]), Point(vector: [2, 3])])
+        let string = encoder.encode(value)
+        let decoded: LineString = try decoder.decode(from: string)
+        #expect(value == decoded)
     }
     
-    func testLineString3D() throws {
-        let value = LineString(points: [ Point(vector: [1,2,3]), Point(vector: [4,5,6]) ])
-        let data = encoder.encode(value)
-        let value2: LineString = try decoder.decode(from: data)
-        XCTAssertEqual(value, value2)
+    @Test func lineString3D() throws {
+        let value = LineString(points: [Point(vector: [1, 2, 3]), Point(vector: [4, 5, 6])])
+        let string = encoder.encode(value)
+        let decoded: LineString = try decoder.decode(from: string)
+        #expect(value == decoded)
     }
     
-    func testLineString4D() throws {
-        let value = LineString(points: [ Point(vector: [1,2,3,4]), Point(vector: [5,6,7,8]) ])
-        let data = encoder.encode(value)
-        let value2: LineString = try decoder.decode(from: data)
-        XCTAssertEqual(value, value2)
+    @Test func lineString4D() throws {
+        let value = LineString(points: [Point(vector: [1, 2, 3, 4]), Point(vector: [5, 6, 7, 8])])
+        let string = encoder.encode(value)
+        let decoded: LineString = try decoder.decode(from: string)
+        #expect(value == decoded)
     }
     
-    func testPolygonEmpty() throws {
+    @Test func polygonEmpty() throws {
         let value = Polygon(exteriorRing: LineString(points: []))
-        let data = encoder.encode(value)
-        let value2: WKCodable.Polygon = try decoder.decode(from: data)
-        XCTAssertEqual(value, value2)
+        let string = encoder.encode(value)
+        let decoded: Polygon = try decoder.decode(from: string)
+        #expect(value == decoded)
     }
     
-    func testPolygon() throws {
+    @Test func polygon() throws {
         let lineString = LineString(points: [
-            Point(vector: [1,2]),
-            Point(vector: [3,4]),
-            Point(vector: [6,5]),
-            Point(vector: [1,2]),
-            ])
+            Point(vector: [1, 2]),
+            Point(vector: [3, 4]),
+            Point(vector: [6, 5]),
+            Point(vector: [1, 2]),
+        ])
         let value = Polygon(exteriorRing: lineString)
-        let data = encoder.encode(value)
-        let value2: WKCodable.Polygon = try decoder.decode(from: data)
-        XCTAssertEqual(value, value2)
+        let string = encoder.encode(value)
+        let decoded: Polygon = try decoder.decode(from: string)
+        #expect(value == decoded)
     }
     
-    func testMultiPointEmpty() throws {
+    @Test func multiPointEmpty() throws {
         let value = MultiPoint(points: [])
-        let data = encoder.encode(value)
-        let value2: MultiPoint = try decoder.decode(from: data)
-        XCTAssertEqual(value, value2)
+        let string = encoder.encode(value)
+        let decoded: MultiPoint = try decoder.decode(from: string)
+        #expect(value == decoded)
     }
     
-    func testMultiPoint() throws {
-        let value = MultiPoint(points: [ Point(vector: [1,2]), Point(vector: [2,3]) ])
-        let data = encoder.encode(value)
-        let value2: MultiPoint = try decoder.decode(from: data)
-        XCTAssertEqual(value, value2)
+    @Test func multiPoint() throws {
+        let value = MultiPoint(points: [Point(vector: [1, 2]), Point(vector: [2, 3])])
+        let string = encoder.encode(value)
+        let decoded: MultiPoint = try decoder.decode(from: string)
+        #expect(value == decoded)
     }
     
-    func testMultiLineStringEmpty() throws {
+    @Test func multiLineStringEmpty() throws {
         let value = MultiLineString(lineStrings: [])
-        let data = encoder.encode(value)
-        let value2: MultiLineString = try decoder.decode(from: data)
-        XCTAssertEqual(value, value2)
+        let string = encoder.encode(value)
+        let decoded: MultiLineString = try decoder.decode(from: string)
+        #expect(value == decoded)
     }
     
-    func testMultiLineString() throws {
-        let value = MultiLineString(lineStrings: [ LineString(points: [ Point(vector: [1,2]), Point(vector: [2,3]) ]),
-                                                   LineString(points: [ Point(vector: [4,5]), Point(vector: [6,7]) ]) ])
-        let data = encoder.encode(value)
-        let value2: MultiLineString = try decoder.decode(from: data)
-        XCTAssertEqual(value, value2)
+    @Test func multiLineString() throws {
+        let value = MultiLineString(lineStrings: [
+            LineString(points: [Point(vector: [1, 2]), Point(vector: [2, 3])]),
+            LineString(points: [Point(vector: [4, 5]), Point(vector: [6, 7])]),
+        ])
+        let string = encoder.encode(value)
+        let decoded: MultiLineString = try decoder.decode(from: string)
+        #expect(value == decoded)
     }
     
-    func testMultiPolygonEmpty() throws {
-        let value = MultiLineString(lineStrings: [])
-        let data = encoder.encode(value)
-        let value2: MultiLineString = try decoder.decode(from: data)
-        XCTAssertEqual(value, value2)
+    @Test func multiPolygonEmpty() throws {
+        let value = MultiPolygon(polygons: [])
+        let string = encoder.encode(value)
+        let decoded: MultiPolygon = try decoder.decode(from: string)
+        #expect(value == decoded)
     }
     
-    func testMultiPolygon() throws {
+    @Test func multiPolygon() throws {
         let lineString = LineString(points: [
-            Point(vector: [1,2]),
-            Point(vector: [3,4]),
-            Point(vector: [6,5]),
-            Point(vector: [1,2]),
-            ])
-        let polygon = Polygon(exteriorRing: lineString)
-        let lineString2 = LineString(points: [
-            Point(vector: [1,2]),
-            Point(vector: [3,4]),
-            Point(vector: [6,5]),
-            Point(vector: [1,2]),
-            ])
-        let polygon2 = Polygon(exteriorRing: lineString2)
-        let value = MultiPolygon(polygons: [ polygon, polygon2 ])
-        let data = encoder.encode(value)
-        let value2: MultiPolygon = try decoder.decode(from: data)
-        XCTAssertEqual(value, value2)
+            Point(vector: [1, 2]),
+            Point(vector: [3, 4]),
+            Point(vector: [6, 5]),
+            Point(vector: [1, 2]),
+        ])
+        let value = MultiPolygon(polygons: [
+            Polygon(exteriorRing: lineString),
+            Polygon(exteriorRing: lineString),
+        ])
+        let string = encoder.encode(value)
+        let decoded: MultiPolygon = try decoder.decode(from: string)
+        #expect(value == decoded)
     }
     
-    func testGeometryCollectionEmpty() throws {
+    @Test func geometryCollectionEmpty() throws {
         let value = GeometryCollection(geometries: [])
-        let data = encoder.encode(value)
-        let value2: GeometryCollection = try decoder.decode(from: data)
-        XCTAssertEqual(value, value2)
+        let string = encoder.encode(value)
+        let decoded: GeometryCollection = try decoder.decode(from: string)
+        #expect(value == decoded)
     }
     
-    func testGeometryCollection() throws {
-        let value = GeometryCollection(geometries: [ Point(vector: [1,2]) ])
-        let data = encoder.encode(value)
-        let value2: GeometryCollection = try decoder.decode(from: data)
-        XCTAssertEqual(value, value2)
+    @Test func geometryCollection() throws {
+        let value = GeometryCollection(geometries: [Point(vector: [1, 2])])
+        let string = encoder.encode(value)
+        let decoded: GeometryCollection = try decoder.decode(from: string)
+        #expect(value == decoded)
     }
     
-    func testGeometryCollectionLineString() throws {
-        let value = GeometryCollection(geometries: [ LineString(points: [ Point(vector: [1,2]), Point(vector: [2,3]) ]) ])
-        let data = encoder.encode(value)
-        let value2: GeometryCollection = try decoder.decode(from: data)
-        XCTAssertEqual(value, value2)
+    @Test func geometryCollectionLineString() throws {
+        let value = GeometryCollection(geometries: [
+            LineString(points: [Point(vector: [1, 2]), Point(vector: [2, 3])]),
+        ])
+        let string = encoder.encode(value)
+        let decoded: GeometryCollection = try decoder.decode(from: string)
+        #expect(value == decoded)
     }
 }
-
