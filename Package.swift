@@ -4,7 +4,10 @@ import PackageDescription
 var package = Package(
     name: "WKCodable",
     platforms: [
-      .macOS(.v15),
+      .macOS(.v10_15),
+      .iOS(.v13),
+      .watchOS(.v6),
+      .tvOS(.v13),
     ],
     products: [
         .library(name: "WKCodable", targets: ["WKCodable"]),
